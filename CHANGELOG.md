@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.1.4
+
+### New Features
+
+- Raise AttributeError instead of KeyError for missing attributes in FRecord.`__getattr__` ([#19](https://github.com/AnswerDotAI/fastasyncpg/issues/19))
+
+
 ## 0.1.3
 
 ### New Features
