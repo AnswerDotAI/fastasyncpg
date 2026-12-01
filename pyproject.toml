@@ -21,23 +21,29 @@ dev = ['fastcore>=2.2.34']
 Repository = "https://github.com/AnswerDotAI/fastasyncpg"
 Documentation = "https://AnswerDotAI.github.io/fastasyncpg/"
 
-[project.entry-points.nbdev]
-fastasyncpg = "fastasyncpg._modidx:d"
-
 [project.entry-points.pyskills]
 fastasyncpg = "fastasyncpg.skill"
 
+[project.entry-points.fastship]
+fastasyncpg = "fastasyncpg._modidx:d"
 [tool.setuptools.dynamic]
 version = {attr = "fastasyncpg.__version__"}
 
 [tool.setuptools.packages.find]
 include = ["fastasyncpg"]
 
-[tool.nbdev]
-to_meta = ["export"]
-allowed_metadata_keys = ['solveit']
-allowed_cell_metadata_keys = ['solveit_ai']
-custom_sidebar = false
-
 [tool.chkstyle]
 skip_paths = ["_modidx.py"]
+
+[tool.fastship]
+to-meta = ["export"]
+allowed-metadata-keys = ['solveit']
+allowed-cell-metadata-keys = ['solveit_ai']
+math = "dollars"
+title = "fastasyncpg"
+site-url = "https://AnswerDotAI.github.io/fastasyncpg"
+description = "A simple wrapper for asyncpg"
+open-graph = true
+twitter-card = true
+toc = true
+exclude = ["db_dc.py"]
