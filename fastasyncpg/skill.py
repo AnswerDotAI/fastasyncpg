@@ -1,6 +1,6 @@
 r"""Use fastasyncpg's API idiomatically. Always read before using the lib.
 
-Examples: `nbs/00_core.ipynb`; `doc(fastasyncpg.core)` and table methods before use.
+Examples: `ship/00_core.ipynb`; `doc(fastasyncpg.core)` and table methods before use.
 
 - lifecycle: module-global `db = Database()`; `await db.connect(...)` creates one pool per event loop; `await db.close()` closes that loop's pool
 - tables: `t = db.t.user` (cached `Table`); schema metadata `t.cols`, `t.pks`; `await t(where, args)` returns list, not lazy query
