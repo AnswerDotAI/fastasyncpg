@@ -4,7 +4,6 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fastasyncpg"
-dynamic = ["version"]
 description = "A simple wrapper for asyncpg"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -13,6 +12,7 @@ authors = [{name = "Jeremy Howard", email = "github@jhoward.fastmail.fm"}]
 keywords = ['nbdev']
 classifiers = [ "Programming Language :: Python :: 3", "Programming Language :: Python :: 3 :: Only" ]
 dependencies = [ "asyncpg", "fastcore","sqlparse" ]
+version = "0.1.5"
 
 [project.optional-dependencies]
 dev = ['fastcore>=2.2.34']
@@ -26,9 +26,6 @@ fastasyncpg = "fastasyncpg.skill"
 
 [project.entry-points.fastship]
 fastasyncpg = "fastasyncpg._modidx:d"
-[tool.setuptools.dynamic]
-version = {attr = "fastasyncpg.__version__"}
-
 [tool.setuptools.packages.find]
 include = ["fastasyncpg"]
 
