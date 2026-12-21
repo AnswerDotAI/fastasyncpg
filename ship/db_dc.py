@@ -1,4 +1,4 @@
-__all__ = ["Album", "Artist", "Cat", "Customer", "Dog", "Employee", "Genre", "Invoice", "Invoice_Line", "Job", "Media_Type", "Playlist", "Playlist_Track", "T", "Toy", "Track"]
+__all__ = ["Album", "Artist", "Cat", "Customer", "Dog", "Employee", "Genre", "Invoice", "Invoice_Line", "Media_Type", "Playlist", "Playlist_Track", "Toy", "Track"]
 from dataclasses import dataclass
 import datetime,decimal
 from uuid import UUID
@@ -87,12 +87,6 @@ class Invoice_Line:
     quantity: int | None = UNSET
 
 @dataclass
-class Job:
-    id: int | None = UNSET
-    payload: str | None = UNSET
-    status: str | None = UNSET
-
-@dataclass
 class Media_Type:
     media_type_id: int | None = UNSET
     name: str | None = UNSET
@@ -106,11 +100,6 @@ class Playlist:
 class Playlist_Track:
     playlist_id: int | None = UNSET
     track_id: int | None = UNSET
-
-@dataclass
-class T:
-    id: int | None = UNSET
-    name: str | None = UNSET
 
 @dataclass
 class Toy:
