@@ -12,7 +12,7 @@ authors = [{name = "Jeremy Howard", email = "github@jhoward.fastmail.fm"}]
 keywords = ['nbdev']
 classifiers = [ "Programming Language :: Python :: 3", "Programming Language :: Python :: 3 :: Only" ]
 dependencies = [ "asyncpg", "fastcore","sqlparse" ]
-version = "0.1.5"
+version = "0.1.6"
 
 [project.optional-dependencies]
 dev = ['fastcore>=2.2.34']
