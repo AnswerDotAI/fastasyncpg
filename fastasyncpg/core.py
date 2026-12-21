@@ -192,28 +192,22 @@ from itertools import count
 from sqlparse import tokens
 
 # %% #d15d86a3
-def _convq(parsed, c):
-    "Replace `?` placeholder tokens with `$n` in parsed SQL"
-    for s in parsed:
-        for t in s.flatten():
-            if t.ttype is tokens.Name.Placeholder and t.value == '?': t.value = f'${next(c)}'
-
 def conv_placeholders(sql, **kwargs):
-    "Convert `?` and `:name` placeholders to PostgreSQL `$n` style"
+    "Keep explicit `$n` positions, assign `?` from the remaining positions, then bind each `:name` once."
     if '?' not in sql and not kwargs: return sql, []
     parsed = sqlparse.parse(sql)
-    c = count(1)
-    _convq(parsed, c)
-    seen, kw_args = {}, []
-    for s in parsed:
-        for t in s.flatten():
-            if t.ttype is tokens.Name.Placeholder and t.value[0]!='$':
-                name = t.value.lstrip(':')
-                if name not in seen:
-                    seen[name] = f'${next(c)}'
-                    kw_args.append(kwargs[name])
-                t.value = seen[name]
-    return ''.join(str(s) for s in parsed), kw_args
+    binds = [t for s in parsed for t in s.flatten() if t.ttype is tokens.Name.Placeholder]
+    used = {t.value for t in binds}
+    free = (p for i in count(1) if (p:=f'${i}') not in used)
+    for t in binds:
+        if t.value=='?': t.value = next(free)
+    seen = {}
+    for t in binds:
+        if t.value.startswith('$'): continue
+        name = t.value.lstrip(':')
+        if name not in seen: seen[name] = next(free)
+        t.value = seen[name]
+    return ''.join(map(str, parsed)), [kwargs[k] for k in seen]
 
 # %% #17fc5af6
 @patch
@@ -331,7 +325,9 @@ Table.dataclass = _dataclass
 # %% #cf91a162
 def all_dcs(db, with_views=False, store=True, suf=''):
     "dataclasses for all objects in `db`"
-    return [o.dataclass(store=store, suf=suf) for o in list(db.t) + (db.views if with_views else [])]
+    tables = list(db.t)
+    if with_views: tables.extend(db.t[db._vnames])
+    return [t.dataclass(store=store, suf=suf) for t in tables]
 
 # %% #b37f834d
 def _add_xtra(tbl, where, args, offset=0):
@@ -339,8 +335,7 @@ def _add_xtra(tbl, where, args, offset=0):
     if not tbl.xtra_id: return where, args
     xw = ' AND '.join(f'"{k}"=${len(args)+offset+i+1}' for i,k in enumerate(tbl.xtra_id))
     where = f'({where}) AND {xw}' if where else xw
-    args.extend(tbl.xtra_id.values())
-    return where, args
+    return where, [*args, *tbl.xtra_id.values()]
 
 # %% #975d0f26
 @patch
@@ -374,12 +369,13 @@ async def get(self:Table, pk):
     except NotFoundError: return None
 
 # %% #19069c39
-def _select_sql(tbl, where, where_args, order_by=None, select='*', limit=None, offset=None, suffix=''):
-    where, args = _add_xtra(tbl, where, where_args or [])
-    sql = f'SELECT {select} FROM {tbl}'
+@patch
+def _select_sql(self:Table, where, where_args, select='*', order_by=None, limit=None, offset=None, suffix=''):
+    where, args = _add_xtra(self, where, where_args)
+    sql = f'SELECT {select} FROM {self}'
     if where: sql += f' WHERE {where}'
     if order_by: sql += f' ORDER BY {order_by}'
-    if limit: sql += f' LIMIT {limit}'
+    if limit is not None: sql += f' LIMIT {limit}'
     if offset: sql += f' OFFSET {offset}'
     if suffix: sql += f' {suffix}'
     return sql, args
@@ -387,8 +383,8 @@ def _select_sql(tbl, where, where_args, order_by=None, select='*', limit=None, o
 # %% #fd2d38a2
 @patch
 async def rows_where(self:Table, where=None, where_args=None, order_by=None, select='*', limit=None, offset=None, as_cls=True, debug=False):
-    "Iterate over rows matching where clause"
-    sql, args = _select_sql(self, where, where_args, order_by, select, limit, offset)
+    "Return rows matching the filter and table constraints."
+    sql, args = self._select_sql(where, where_args, select, order_by, limit, offset)
     if debug: print(sql)
     if as_cls: return await self._recs(sql, *args)
     return await self.db.q(sql, *args)
@@ -397,9 +393,7 @@ async def rows_where(self:Table, where=None, where_args=None, order_by=None, sel
 @patch
 async def count_where(self:Table, where=None, where_args=None):
     "Count rows matching `where` (plus any `xtra` constraints)"
-    where, args = _add_xtra(self, where, where_args)
-    sql = f'SELECT COUNT(*) FROM {self}'
-    if where: sql += f' WHERE {where}'
+    sql, args = self._select_sql(where, where_args, 'COUNT(*)')
     return await self.db.fetchval(sql, *args)
 
 # %% #481230b7
@@ -410,9 +404,7 @@ async def count(self:Table): return await self.count_where()
 @patch
 async def exists(self:Table, where=None, where_args=None):
     "Return True if any row matches `where` (plus any `xtra` constraints)"
-    where, args = _add_xtra(self, where, where_args)
-    sql = f'SELECT 1 FROM {self}'
-    if where: sql += f' WHERE {where}'
+    sql, args = self._select_sql(where, where_args, '1')
     return await self.db.exists(sql, *args)
 
 # %% #28682469
@@ -716,10 +708,7 @@ async def upserts(self:Table, records):
 async def groupby(self:Table, groupflds:list[str], aggs:list[str]):
     "Dict of `groupflds` to `aggs` results via GROUP BY"
     gcols,acols = ','.join(f'"{g}"' for g in groupflds), ','.join(aggs)
-    where, args = _add_xtra(self, None, [])
-    sql = f"SELECT {gcols},{acols} FROM {self}"
-    if where: sql += f" WHERE {where}"
-    sql += f" GROUP BY {gcols}"
+    sql, args = self._select_sql(None, None, f'{gcols},{acols}', suffix=f'GROUP BY {gcols}')
     rows = await self.db.q(sql, *args)
     ng = len(groupflds)
     def _key(r): return r[0] if ng==1 else tuple(r[i] for i in range(ng))
@@ -789,7 +778,7 @@ async def execute(self:asyncpg.Connection, query, *args, timeout=None):
 @patch
 async def claim(self:Table, where=None, where_args=None, order_by=None, limit=1):
     "Claim a row with SELECT ... FOR UPDATE SKIP LOCKED (use inside a transaction)"
-    sql, args = _select_sql(self, where, where_args, order_by, limit=limit, suffix='FOR UPDATE SKIP LOCKED')
+    sql, args = self._select_sql(where, where_args, order_by=order_by, limit=limit, suffix='FOR UPDATE SKIP LOCKED')
     return await self._rec(sql, *args)
 
 # %% #b9695685
