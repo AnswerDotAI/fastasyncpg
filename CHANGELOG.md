@@ -2,6 +2,14 @@
 
 <!-- do not remove -->
 
+## 0.1.5
+
+### Bug Fixes
+
+- Fix scoped queries and mixed placeholders ([#21](https://github.com/AnswerDotAI/fastasyncpg/pull/21)), thanks to [@jph00](https://github.com/jph00)
+- Use get_ipython magic registration in 00_core notebook and migrate to fastship ([#20](https://github.com/AnswerDotAI/fastasyncpg/pull/20)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.1.4
 
 ### New Features
