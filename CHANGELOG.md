@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.1.6
+
+### Bug Fixes
+
+- Check the existing row's scope on PostgreSQL upserts ([#22](https://github.com/AnswerDotAI/fastasyncpg/pull/22)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.1.5
 
 ### Bug Fixes
