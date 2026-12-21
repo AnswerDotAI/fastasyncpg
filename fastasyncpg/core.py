@@ -679,20 +679,24 @@ async def drop(self:Table, cascade=False):
 # %% #c5b5bd8f
 @patch
 async def upsert(self:Table, record=None, **kwargs):
-    "Insert or update a row and return it"
+    "Insert or update a row and return it. A primary key conflict outside `xtra` raises `NotFoundError`."
     row, cols, vals = _prep_row(record, {**kwargs, **self.xtra_id})
     if not row: return None
     pk = self.pks[0]
     updates = ', '.join(f'"{k}"=EXCLUDED."{k}"' for k in row if k != pk)
-    return await self._rec(f'INSERT INTO {self} ({cols}) VALUES ({vals}) ON CONFLICT ("{pk}") DO UPDATE SET {updates} RETURNING *', *row.values())
+    sql = f'INSERT INTO {self} ({cols}) VALUES ({vals}) ON CONFLICT ("{pk}") DO UPDATE SET {updates}'
+    if self.xtra_id:
+        sql += ' WHERE ' + ' AND '.join(f'{self}."{k}" IS NOT DISTINCT FROM EXCLUDED."{k}"' for k in self.xtra_id)
+    return await self._rec(sql+' RETURNING *', *row.values(), err=f'{self.name}[{row.get(pk)}]')
 
 # %% #9abd1d88
 @patch
 async def upserts(self:Table, records):
-    "Insert or update multiple rows"
+    "Insert or update multiple rows. Use single-row `upsert` when `xtra` is set."
     if not records: return
+    if self.xtra_id: raise NotImplementedError("Bulk upserts do not support xtra. Use upsert for each row.")
     pk = self.pks[0]
-    proc = [_process_row(r, self.xtra_id) for r in records]
+    proc = [_process_row(r, {}) for r in records]
     has_pk = [r for r in proc if r.get(pk) is not None]
     no_pk =  [{k:v for k,v in r.items() if k != pk} for r in proc if r.get(pk) is None]
     if has_pk:
