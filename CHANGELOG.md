@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.1.7
+
+### Bug Fixes
+
+- Reject bulk updates with missing primary keys and isolate notification subscriptions ([#23](https://github.com/AnswerDotAI/fastasyncpg/pull/23)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.1.6
 
 ### Bug Fixes
