@@ -11,7 +11,7 @@ license = "Apache-2.0"
 authors = [{name = "Jeremy Howard", email = "github@jhoward.fastmail.fm"}]
 keywords = ['nbdev']
 classifiers = [ "Programming Language :: Python :: 3", "Programming Language :: Python :: 3 :: Only" ]
-dependencies = [ "asyncpg", "fastcore","sqlparse" ]
+dependencies = [ "asyncpg", "fastcore>=2.0.1","sqlparse" ]
 version = "0.1.7"
 
 [project.optional-dependencies]
