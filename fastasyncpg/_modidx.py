@@ -82,6 +82,7 @@ d = { 'settings': { 'branch': 'main',
                                   'fastasyncpg.core.Table.pks_and_rows_where': ( 'core.html#table.pks_and_rows_where',
                                                                                  'fastasyncpg/core.py'),
                                   'fastasyncpg.core.Table.__call__': ('core.html#table.__call__', 'fastasyncpg/core.py'),
+                                  'fastasyncpg.core._one_or_none': ('core.html#_one_or_none', 'fastasyncpg/core.py'),
                                   'fastasyncpg.core.Table.one_or_none': ('core.html#table.one_or_none', 'fastasyncpg/core.py'),
                                   'fastasyncpg.core.Table.one': ('core.html#table.one', 'fastasyncpg/core.py'),
                                   'fastasyncpg.core.Database.one_or_none': ('core.html#database.one_or_none', 'fastasyncpg/core.py'),
@@ -124,7 +125,6 @@ d = { 'settings': { 'branch': 'main',
                                   'fastasyncpg.core._ClaimCtx': ('core.html#_claimctx', 'fastasyncpg/core.py'),
                                   'fastasyncpg.core.Table.claim_one': ('core.html#table.claim_one', 'fastasyncpg/core.py'),
                                   'fastasyncpg.core._ClaimCtx.__init__': ('core.html#_claimctx.__init__', 'fastasyncpg/core.py'),
-                                  'fastasyncpg.core._call': ('core.html#_call', 'fastasyncpg/core.py'),
                                   'fastasyncpg.core.listen': ('core.html#listen', 'fastasyncpg/core.py')}}}
 
 docs = {'Docs': ['fastasyncpg.core']}

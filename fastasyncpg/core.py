@@ -431,6 +431,10 @@ async def __call__(self:Table, where=None, where_args=None, order_by=None, limit
         as_cls=as_cls, debug=debug)
 
 # %% #73e88814
+def _one_or_none(rows):
+    if len(rows) > 1: raise ValueError(f"Not unique: {len(rows)} results")
+    return rows[0] if rows else None
+
 @patch
 async def one_or_none(
     self:Table,
@@ -441,15 +445,13 @@ async def one_or_none(
     debug:bool=False
 ):
     "Return the single matching row or None; raises ValueError if multiple match"
-    res = await self(where=where, where_args=where_args, select=select, as_cls=as_cls, limit=2, debug=debug)
-    if len(res) > 1: raise ValueError(f"Not unique: {len(res)} results")
-    return res[0] if res else None
+    return _one_or_none(await self(where, where_args, select=select, as_cls=as_cls, limit=2, debug=debug))
 
 @patch
 @delegates(Table.one_or_none)
 async def one(self:Table, where:str|None=None, where_args:Iterable|NoneType=None, **kwargs):
     "Return the single matching row; raises NotFoundError if none or ValueError if multiple match"
-    res = await self.one_or_none(where=where, where_args=where_args, **kwargs)
+    res = await self.one_or_none(where, where_args, **kwargs)
     if res is None: raise NotFoundError
     return res
 
@@ -457,9 +459,7 @@ async def one(self:Table, where:str|None=None, where_args:Iterable|NoneType=None
 @patch
 async def one_or_none(self:Database, sql, *args, **kwargs):
     "Execute `sql` and return the single row or None; raises ValueError if multiple rows"
-    res = await self.q(sql, *args, **kwargs)
-    if len(res) > 1: raise ValueError(f"Not unique: {len(res)} results")
-    return res[0] if res else None
+    return _one_or_none(await self.q(sql, *args, **kwargs))
 
 @patch
 async def one(self:Database, sql, *args, **kwargs):
@@ -572,26 +572,23 @@ async def update(self:Table, record=None, pk_values=None, **kwargs):
     return await self._rec(sql, *row.values(), *args, err=f"{self.name}[{pk_values}]")
 
 # %% #4e7c77dc
-def _norm_rows(rows):
-    "Normalize rows to same columns, return (cols, list of arg tuples)"
-    cols = list(dict.fromkeys(k for r in rows for k in r))
-    return cols, [tuple(r.get(c) for c in cols) for r in rows]
+def _norm_rows(rows, pks=()):
+    "Return data columns and argument tuples, with primary key values last."
+    cols = list(dict.fromkeys(k for r in rows for k in r if k not in pks))
+    return cols, [(*map(r.get, cols), *(r[k] for k in pks)) for r in rows]
 
 # %% #51c5ace8
 @patch
 async def updates(self:Table, records):
     "Update multiple rows"
     if not records: return
+    if not self.pks: raise ValueError(f"No primary key for {self.name}")
     rows = [_process_row(r, {}) for r in records]
-    cols, norm = _norm_rows(rows)
-    non_pk = [c for c in cols if c not in self.pks]
-    sets = ', '.join(f'"{c}"=${i+1}' for i,c in enumerate(non_pk))
-    pw = _pk_where(self.pks, len(non_pk))
-    xa = tuple(self.xtra_id.values())
-    if xa: pw += ' AND ' + ' AND '.join(f'"{k}"=${len(non_pk)+len(self.pks)+i+1}' for i,k in enumerate(self.xtra_id))
-    ci = {c:i for i,c in enumerate(cols)}
-    args = [tuple(row[ci[c]] for c in non_pk) + tuple(row[ci[pk]] for pk in self.pks) + xa for row in norm]
-    await self.db.executemany(f'UPDATE {self} SET {sets} WHERE {pw}', args)
+    cols, args = _norm_rows(rows, self.pks)
+    sets = ', '.join(f'"{c}"=${i+1}' for i,c in enumerate(cols))
+    where = _pk_where([*self.pks, *self.xtra_id], len(cols))
+    if self.xtra_id: args = [(*row, *self.xtra_id.values()) for row in args]
+    await self.db.executemany(f'UPDATE {self} SET {sets} WHERE {where}', args)
 
 # %% #27ebb35c
 @patch
@@ -816,12 +813,7 @@ async def claim_one(self:Table, status_col='status', pending='pending', complete
 
 
 # %% #15582b9e
-_CLOSED = object()
 _log = logging.getLogger(__name__)
-
-async def _call(fn, *args):
-    res = fn(*args)
-    return (await res) if inspect.isawaitable(res) else res
 
 @delegates(asyncpg.connect)
 async def listen(
@@ -833,24 +825,22 @@ async def listen(
     **kwargs
 ):
     "Listen on a PostgreSQL `NOTIFY` channel, reconnecting automatically on disconnect or error."
-    reconnected = False
-    while True:
-        conn, q = None, asyncio.Queue()
+    async def subscribe(reconnected):
+        q = asyncio.Queue()
+        conn = await asyncpg.connect(**kwargs)
         try:
-            conn = await asyncpg.connect(**kwargs)
-            conn.add_termination_listener(lambda *_: q.put_nowait(_CLOSED))
+            conn.add_termination_listener(lambda *_: q.put_nowait(None))
             await conn.add_listener(channel, lambda *a: q.put_nowait(a[-1]))
-            if on_connect: await _call(on_connect, reconnected)
-            reconnected = True
-            while (payload := await q.get()) is not _CLOSED:
-                try: await _call(on_notify, payload)
+            if on_connect: await maybe_await(on_connect(reconnected))
+            while (payload := await q.get()) is not None:
+                try: await maybe_await(on_notify(payload))
                 except Exception as e: _log.warning('%s handler failed: %s', channel, e)
-            if on_disconnect: await _call(on_disconnect)
-        except asyncio.CancelledError: raise
+            if on_disconnect: await maybe_await(on_disconnect())
+        finally:
+            with suppress(Exception): await conn.close()
+
+    for attempt in count():
+        try: await subscribe(attempt > 0)
         except Exception as e:
             _log.warning('%s listener error: %s', channel, e)
-            reconnected = True
             await asyncio.sleep(retry)
-        finally:
-            if conn:
-                with suppress(Exception): await conn.close()
