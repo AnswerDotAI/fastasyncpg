@@ -1,121 +1,90 @@
-__all__ = ["Album", "Artist", "Cat", "Customer", "Dog", "Employee", "Genre", "Invoice", "Invoice_Line", "Media_Type", "Playlist", "Playlist_Track", "Toy", "Track"]
-from dataclasses import dataclass
-import datetime,decimal
-from uuid import UUID
-from fastcore.utils import UNSET
-@dataclass
+__all__ = ['Album', 'Artist', 'Customer', 'Employee', 'Genre', 'Invoice', 'Invoice_Line', 'Media_Type', 'Playlist', 'Playlist_Track', 'Track']
+from fastcore.xtras import nullable_dc
+from decimal import Decimal
+from datetime import datetime
+@nullable_dc
 class Album:
-    album_id: int | None = UNSET
-    title: str | None = UNSET
-    artist_id: int | None = UNSET
-
-@dataclass
+    album_id: int | None
+    title: str | None
+    artist_id: int | None
+@nullable_dc
 class Artist:
-    artist_id: int | None = UNSET
-    name: str | None = UNSET
-
-@dataclass
-class Cat:
-    id: int | None = UNSET
-    name: str | None = UNSET
-    weight: float | None = UNSET
-    uid: int | None = UNSET
-
-@dataclass
+    artist_id: int | None
+    name: str | None
+@nullable_dc
 class Customer:
-    customer_id: int | None = UNSET
-    first_name: str | None = UNSET
-    last_name: str | None = UNSET
-    company: str | None = UNSET
-    address: str | None = UNSET
-    city: str | None = UNSET
-    state: str | None = UNSET
-    country: str | None = UNSET
-    postal_code: str | None = UNSET
-    phone: str | None = UNSET
-    fax: str | None = UNSET
-    email: str | None = UNSET
-    support_rep_id: int | None = UNSET
-
-@dataclass
-class Dog:
-    id: int | None = UNSET
-    name: str | None = UNSET
-    age: int | None = UNSET
-
-@dataclass
+    customer_id: int | None
+    first_name: str | None
+    last_name: str | None
+    company: str | None
+    address: str | None
+    city: str | None
+    state: str | None
+    country: str | None
+    postal_code: str | None
+    phone: str | None
+    fax: str | None
+    email: str | None
+    support_rep_id: int | None
+@nullable_dc
 class Employee:
-    employee_id: int | None = UNSET
-    last_name: str | None = UNSET
-    first_name: str | None = UNSET
-    title: str | None = UNSET
-    reports_to: int | None = UNSET
-    birth_date: datetime.datetime | None = UNSET
-    hire_date: datetime.datetime | None = UNSET
-    address: str | None = UNSET
-    city: str | None = UNSET
-    state: str | None = UNSET
-    country: str | None = UNSET
-    postal_code: str | None = UNSET
-    phone: str | None = UNSET
-    fax: str | None = UNSET
-    email: str | None = UNSET
-
-@dataclass
+    employee_id: int | None
+    last_name: str | None
+    first_name: str | None
+    title: str | None
+    reports_to: int | None
+    birth_date: datetime | None
+    hire_date: datetime | None
+    address: str | None
+    city: str | None
+    state: str | None
+    country: str | None
+    postal_code: str | None
+    phone: str | None
+    fax: str | None
+    email: str | None
+@nullable_dc
 class Genre:
-    genre_id: int | None = UNSET
-    name: str | None = UNSET
-
-@dataclass
+    genre_id: int | None
+    name: str | None
+@nullable_dc
 class Invoice:
-    invoice_id: int | None = UNSET
-    customer_id: int | None = UNSET
-    invoice_date: datetime.datetime | None = UNSET
-    billing_address: str | None = UNSET
-    billing_city: str | None = UNSET
-    billing_state: str | None = UNSET
-    billing_country: str | None = UNSET
-    billing_postal_code: str | None = UNSET
-    total: decimal.Decimal | None = UNSET
-
-@dataclass
+    invoice_id: int | None
+    customer_id: int | None
+    invoice_date: datetime | None
+    billing_address: str | None
+    billing_city: str | None
+    billing_state: str | None
+    billing_country: str | None
+    billing_postal_code: str | None
+    total: Decimal | None
+@nullable_dc
 class Invoice_Line:
-    invoice_line_id: int | None = UNSET
-    invoice_id: int | None = UNSET
-    track_id: int | None = UNSET
-    unit_price: decimal.Decimal | None = UNSET
-    quantity: int | None = UNSET
-
-@dataclass
+    invoice_line_id: int | None
+    invoice_id: int | None
+    track_id: int | None
+    unit_price: Decimal | None
+    quantity: int | None
+@nullable_dc
 class Media_Type:
-    media_type_id: int | None = UNSET
-    name: str | None = UNSET
-
-@dataclass
+    media_type_id: int | None
+    name: str | None
+@nullable_dc
 class Playlist:
-    playlist_id: int | None = UNSET
-    name: str | None = UNSET
-
-@dataclass
+    playlist_id: int | None
+    name: str | None
+@nullable_dc
 class Playlist_Track:
-    playlist_id: int | None = UNSET
-    track_id: int | None = UNSET
-
-@dataclass
-class Toy:
-    id: int | None = UNSET
-    name: str | None = UNSET
-    dog_id: int | None = UNSET
-
-@dataclass
+    playlist_id: int | None
+    track_id: int | None
+@nullable_dc
 class Track:
-    track_id: int | None = UNSET
-    name: str | None = UNSET
-    album_id: int | None = UNSET
-    media_type_id: int | None = UNSET
-    genre_id: int | None = UNSET
-    composer: str | None = UNSET
-    milliseconds: int | None = UNSET
-    bytes: int | None = UNSET
-    unit_price: decimal.Decimal | None = UNSET
-
+    track_id: int | None
+    name: str | None
+    album_id: int | None
+    media_type_id: int | None
+    genre_id: int | None
+    composer: str | None
+    milliseconds: int | None
+    bytes: int | None
+    unit_price: Decimal | None
