@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.1.8
+
+### Bug Fixes
+
+- List PostgreSQL columns in schema order and import generated field types ([#24](https://github.com/AnswerDotAI/fastasyncpg/pull/24)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.1.7
 
 ### Bug Fixes
