@@ -502,6 +502,7 @@ async def update(self:Table, record=None, pk_values=None, **kwargs):
     "Update a row and return it"
     row = _process_row(record, kwargs)
     if not row: return None
+    if not self.pks: raise ValueError(f"No primary key for {self.name}")
     if pk_values is None: pk_values = [row[o] for o in self.pks]
     sets = ', '.join(f'"{k}"=${i+1}' for i,k in enumerate(row))
     xwhere = _pk_where(self.pks, len(row))
@@ -742,12 +743,8 @@ async def claim_one(self:Table, status_col='status', pending='pending', complete
             if not entered: raise
             p.failed,p.exc,p.tb = True,e,traceback.format_exc()
         if p.evt is None: return
-        pk = self.pks[0]
         new = failed if p.failed else (None if p.retry else completed)
-        stmt = f'UPDATE {self} SET "{status_col}"=$1 WHERE "{pk}"=$2'
-        if new:
-            await txn.execute(stmt, new, get_field(p.evt, pk))
-            p.evt = await self.one(f'"{pk}"=$1', [get_field(p.evt, pk)])
+        if new: p.evt = await self.update({status_col:new}, [get_field(p.evt,k) for k in self.pks])
 
 
 # %% #15582b9e
