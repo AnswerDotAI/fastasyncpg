@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.1.9
+
+### Bug Fixes
+
+- Update claimed queue rows using their full primary key ([#25](https://github.com/AnswerDotAI/fastasyncpg/pull/25)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.1.8
 
 ### Bug Fixes
