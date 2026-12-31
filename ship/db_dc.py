@@ -1,4 +1,4 @@
-__all__ = ['Album', 'Artist', 'Customer', 'Employee', 'Genre', 'Invoice', 'Invoice_Line', 'Media_Type', 'Playlist', 'Playlist_Track', 'Track']
+__all__ = ['Album', 'Artist', 'Cat', 'Customer', 'Dog', 'Employee', 'Genre', 'Invoice', 'Invoice_Line', 'Job', 'Media_Type', 'Playlist', 'Playlist_Track', 'T', 'Toy', 'Track']
 from fastcore.xtras import nullable_dc
 from decimal import Decimal
 from datetime import datetime
@@ -11,6 +11,12 @@ class Album:
 class Artist:
     artist_id: int | None
     name: str | None
+@nullable_dc
+class Cat:
+    id: int | None
+    name: str | None
+    weight: float | None
+    uid: int | None
 @nullable_dc
 class Customer:
     customer_id: int | None
@@ -26,6 +32,11 @@ class Customer:
     fax: str | None
     email: str | None
     support_rep_id: int | None
+@nullable_dc
+class Dog:
+    id: int | None
+    name: str | None
+    age: int | None
 @nullable_dc
 class Employee:
     employee_id: int | None
@@ -66,6 +77,11 @@ class Invoice_Line:
     unit_price: Decimal | None
     quantity: int | None
 @nullable_dc
+class Job:
+    id: int | None
+    payload: str | None
+    status: str | None
+@nullable_dc
 class Media_Type:
     media_type_id: int | None
     name: str | None
@@ -77,6 +93,15 @@ class Playlist:
 class Playlist_Track:
     playlist_id: int | None
     track_id: int | None
+@nullable_dc
+class T:
+    id: int | None
+    name: str | None
+@nullable_dc
+class Toy:
+    id: int | None
+    name: str | None
+    dog_id: int | None
 @nullable_dc
 class Track:
     track_id: int | None
