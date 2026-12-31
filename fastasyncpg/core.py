@@ -12,6 +12,7 @@ __all__ = ['pg_to_py', 'all_dcs', 'create_mod', 'py_to_pg', 'Results', 'FRecord'
 # %% #222d751e
 from fastcore.utils import *
 import fastcore.db as _db
+from fastcore.db import quote_ident
 from fastcore.meta import delegates
 from contextlib import asynccontextmanager, suppress
 import asyncio,asyncpg,logging,traceback,sys
@@ -111,7 +112,7 @@ class Database:
         "Refresh all metadata"
         self._tnames,self._vnames = await table_names(self),await view_names(self)
         self._cols = {o: (await columns_info(self, o)) for o in self._tnames+self._vnames}
-        self._pks = {o: (await pk_cols(self, o)) for o in self._tnames}
+        self._pks = {o: (await pk_cols(self, quote_ident(o))) for o in self._tnames}
 
     def __str__(self):
         conn = self._conn or next(iter(self._conns.values()), None)
@@ -133,8 +134,8 @@ class Table:
 
     @property
     def cols(self): return self.db._cols.get(self.name, {})
-    def __repr__(self): return f'Table "{self.name}"'
-    def __str__(self): return f'"{self.name}"'
+    def __repr__(self): return f'Table {self}'
+    def __str__(self): return quote_ident(self.name)
 
     def xtra(self, **kwargs):
         "Set extra constraints for queries/inserts"
@@ -287,11 +288,15 @@ Table.dataclass = _dataclass
 # %% #cf91a162
 all_dcs = _db.all_dcs
 
+# %% #9b261543
+def _bind_cols(cols, offset=0, sep=' AND '):
+    return sep.join(f'{quote_ident(c)}=${i}' for i,c in enumerate(cols, offset+1))
+
 # %% #b37f834d
 def _add_xtra(tbl, where, args, offset=0):
     args = listify(args)
     if not tbl.xtra_id: return where, args
-    xw = ' AND '.join(f'"{k}"=${len(args)+offset+i+1}' for i,k in enumerate(tbl.xtra_id))
+    xw = _bind_cols(tbl.xtra_id, len(args)+offset)
     where = f'({where}) AND {xw}' if where else xw
     return where, [*args, *tbl.xtra_id.values()]
 
@@ -316,7 +321,7 @@ class NotFoundError(Exception): pass
 async def __getitem__(self:Table, pk):
     "Get row by primary key, raising NotFoundError if missing"
     if not self.pks: raise ValueError(f"No primary key for {self.name}")
-    where, args = _add_xtra(self, f'"{self.pks[0]}" = $1', [pk])
+    where, args = _add_xtra(self, _bind_cols(self.pks[:1]), [pk])
     return await self._rec(f'SELECT * FROM {self} WHERE {where}', *args, err=f"{self.name}[{pk}]")
 
 # %% #76a582ae
@@ -459,20 +464,17 @@ def _process_row(row, kwargs):
     return d|kwargs
 
 # %% #343a8cc8
-def _prep_row(record, kwargs):
-    row = _process_row(record, kwargs)
-    if not row: return [None]*3
-    cols = ', '.join(f'"{k}"' for k in row)
-    vals = ', '.join(f'${i+1}' for i in range(len(row)))
-    return row, cols, vals
+def _insert_sql(tbl, cols):
+    names = ', '.join(map(quote_ident, cols))
+    vals = ', '.join(f'${i+1}' for i in range(len(cols)))
+    return f'INSERT INTO {tbl} ({names}) VALUES ({vals})'
 
 @patch
 async def insert(self:Table, record=None, **kwargs):
     "Insert a row and return it"
-    row, cols, vals = _prep_row(record, {**kwargs, **self.xtra_id})
+    row = _process_row(record, {**kwargs, **self.xtra_id})
     if not row: return None
-    sql = f'INSERT INTO {self} ({cols}) VALUES ({vals}) RETURNING *'
-    return await self._rec(sql, *row.values())
+    return await self._rec(_insert_sql(self, row)+' RETURNING *', *row.values())
 
 # %% #8a782068
 @patch
@@ -492,10 +494,6 @@ async def table2glb(self:Database, name, glb=None):
     cls = tbl.dataclass()
     glb[name+'s'],glb[cls.__name__] = tbl,cls
 
-# %% #9b261543
-def _pk_where(pks, offset=0):
-    return ' AND '.join(f'"{pk}"=${i+offset+1}' for i,pk in enumerate(pks))
-
 # %% #51f2edca
 @patch
 async def update(self:Table, record=None, pk_values=None, **kwargs):
@@ -504,8 +502,8 @@ async def update(self:Table, record=None, pk_values=None, **kwargs):
     if not row: return None
     if not self.pks: raise ValueError(f"No primary key for {self.name}")
     if pk_values is None: pk_values = [row[o] for o in self.pks]
-    sets = ', '.join(f'"{k}"=${i+1}' for i,k in enumerate(row))
-    xwhere = _pk_where(self.pks, len(row))
+    sets = _bind_cols(row, sep=', ')
+    xwhere = _bind_cols(self.pks, len(row))
     pk_where, args = _add_xtra(self, xwhere, pk_values, len(row))
     sql = f'UPDATE {self} SET {sets} WHERE {pk_where} RETURNING *'
     return await self._rec(sql, *row.values(), *args, err=f"{self.name}[{pk_values}]")
@@ -524,8 +522,8 @@ async def updates(self:Table, records):
     if not self.pks: raise ValueError(f"No primary key for {self.name}")
     rows = [_process_row(r, {}) for r in records]
     cols, args = _norm_rows(rows, self.pks)
-    sets = ', '.join(f'"{c}"=${i+1}' for i,c in enumerate(cols))
-    where = _pk_where([*self.pks, *self.xtra_id], len(cols))
+    sets = _bind_cols(cols, sep=', ')
+    where = _bind_cols([*self.pks, *self.xtra_id], len(cols))
     if self.xtra_id: args = [(*row, *self.xtra_id.values()) for row in args]
     await self.db.executemany(f'UPDATE {self} SET {sets} WHERE {where}', args)
 
@@ -536,15 +534,13 @@ async def inserts(self:Table, records):
     if not records: return
     rows = [_process_row(r, self.xtra_id) for r in records]
     cols, args = _norm_rows(rows)
-    qcols = ', '.join(f'"{c}"' for c in cols)
-    vals = ', '.join(f'${i+1}' for i in range(len(cols)))
-    await self.db.executemany(f'INSERT INTO {self} ({qcols}) VALUES ({vals})', args)
+    await self.db.executemany(_insert_sql(self, cols), args)
 
 # %% #f9968e6f
 @patch
 async def delete(self:Table, pk_values):
     "Delete row by primary key, returning the deleted row"
-    pk_where, args = _add_xtra(self, _pk_where(self.pks), listify(pk_values))
+    pk_where, args = _add_xtra(self, _bind_cols(self.pks), listify(pk_values))
     sql = f'DELETE FROM {self} WHERE {pk_where} RETURNING *'
     return await self._rec(sql, *args, err=f"{self.name}[{pk_values}]")
 
@@ -565,7 +561,7 @@ def col_def(name, typ, pk, not_null):
     "Build column definition SQL for CREATE TABLE"
     pg_typ = py_to_pg.get(typ, 'TEXT')
     if name == pk and typ == int: pg_typ = 'SERIAL'
-    parts = [f'"{name}"', pg_typ]
+    parts = [quote_ident(name), pg_typ]
     if name == pk: parts.append('PRIMARY KEY')
     elif not_null and name in not_null: parts.append('NOT NULL')
     return ' '.join(parts)
@@ -575,8 +571,8 @@ def col_def(name, typ, pk, not_null):
 async def create_from_schema(self:Database, name, schema, cls=None, if_not_exists=False, replace=False):
     "Create table from raw SQL schema string"
     exists = 'IF NOT EXISTS ' if if_not_exists else ''
-    if replace: await self.execute(f'DROP TABLE IF EXISTS "{name}" CASCADE')
-    await self.execute(f'CREATE TABLE {exists}"{name}" ( {schema} )')
+    if replace: await self.execute(f'DROP TABLE IF EXISTS {quote_ident(name)} CASCADE')
+    await self.execute(f'CREATE TABLE {exists}{quote_ident(name)} ( {schema} )')
     tbl = await self._retr_tbl(name)
     if cls: tbl.cls = cls
     else: tbl.dataclass()
@@ -598,7 +594,7 @@ async def create(self:Database, cls=None, name=None, pk='id', foreign_keys=None,
             if k in defaults: cols[i] += f' DEFAULT {defaults[k]!r}'
     if foreign_keys:
         for col, (ref_tbl, ref_col) in foreign_keys.items():
-            cols.append(f'FOREIGN KEY ("{col}") REFERENCES "{ref_tbl}" ("{ref_col}")')
+            cols.append(f'FOREIGN KEY ({quote_ident(col)}) REFERENCES {quote_ident(ref_tbl)} ({quote_ident(ref_col)})')
     
     schema = ', '.join(cols)
     return await self.create_from_schema(name, schema, cls=cls, if_not_exists=if_not_exists, replace=replace)
@@ -612,17 +608,20 @@ async def drop(self:Table, cascade=False):
     await self.db.refresh()
 
 # %% #c5b5bd8f
+def _upsert_sql(tbl, cols):
+    pk = quote_ident(tbl.pks[0])
+    updates = ', '.join(f'{c}=EXCLUDED.{c}' for c in map(quote_ident, cols) if c != pk)
+    sql = f'{_insert_sql(tbl, cols)} ON CONFLICT ({pk}) DO UPDATE SET {updates}'
+    if tbl.xtra_id:
+        sql += ' WHERE ' + ' AND '.join(f'{tbl}.{c} IS NOT DISTINCT FROM EXCLUDED.{c}' for c in map(quote_ident, tbl.xtra_id))
+    return sql
+
 @patch
 async def upsert(self:Table, record=None, **kwargs):
     "Insert or update a row and return it. A primary key conflict outside `xtra` raises `NotFoundError`."
-    row, cols, vals = _prep_row(record, {**kwargs, **self.xtra_id})
+    row = _process_row(record, {**kwargs, **self.xtra_id})
     if not row: return None
-    pk = self.pks[0]
-    updates = ', '.join(f'"{k}"=EXCLUDED."{k}"' for k in row if k != pk)
-    sql = f'INSERT INTO {self} ({cols}) VALUES ({vals}) ON CONFLICT ("{pk}") DO UPDATE SET {updates}'
-    if self.xtra_id:
-        sql += ' WHERE ' + ' AND '.join(f'{self}."{k}" IS NOT DISTINCT FROM EXCLUDED."{k}"' for k in self.xtra_id)
-    return await self._rec(sql+' RETURNING *', *row.values(), err=f'{self.name}[{row.get(pk)}]')
+    return await self._rec(_upsert_sql(self, row)+' RETURNING *', *row.values(), err=f'{self.name}[{row.get(self.pks[0])}]')
 
 # %% #9abd1d88
 @patch
@@ -636,17 +635,14 @@ async def upserts(self:Table, records):
     no_pk =  [{k:v for k,v in r.items() if k != pk} for r in proc if r.get(pk) is None]
     if has_pk:
         cols, args = _norm_rows(has_pk)
-        qcols = ', '.join(f'"{c}"' for c in cols)
-        vals = ', '.join(f'${i+1}' for i in range(len(cols)))
-        upd = ', '.join(f'"{c}"=EXCLUDED."{c}"' for c in cols if c != pk)
-        await self.db.executemany(f'INSERT INTO {self} ({qcols}) VALUES ({vals}) ON CONFLICT ("{pk}") DO UPDATE SET {upd}', args)
+        await self.db.executemany(_upsert_sql(self, cols), args)
     if no_pk: await self.inserts(no_pk)
 
 # %% #4962e324
 @patch
 async def groupby(self:Table, groupflds:list[str], aggs:list[str]):
     "Dict of `groupflds` to `aggs` results via GROUP BY"
-    gcols,acols = ','.join(f'"{g}"' for g in groupflds), ','.join(aggs)
+    gcols,acols = ','.join(map(quote_ident, groupflds)), ','.join(aggs)
     sql, args = self._select_sql(None, None, f'{gcols},{acols}', suffix=f'GROUP BY {gcols}')
     rows = await self.db.q(sql, *args)
     ng = len(groupflds)
@@ -732,7 +728,7 @@ async def claim_one(self:Table, status_col='status', pending='pending', complete
     "Claim a row and manage its status transitions"
     p = _ClaimCtx()
     async with self.db.transaction() as txn:
-        p.evt = await self.claim(where=f'"{status_col}"=$1', where_args=[pending], order_by=order_by)
+        p.evt = await self.claim(where=_bind_cols([status_col]), where_args=[pending], order_by=order_by)
         p.db = txn
         entered = False
         try:
