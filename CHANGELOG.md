@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.1.10
+
+### Bug Fixes
+
+- Quote PostgreSQL identifiers consistently across queries and writes ([#26](https://github.com/AnswerDotAI/fastasyncpg/pull/26)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.1.9
 
 ### Bug Fixes
